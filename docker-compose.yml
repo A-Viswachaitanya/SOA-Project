@@ -51,7 +51,9 @@ services:
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
       - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-Admin@12345}
+      # Docker replicas already give separate instances; no in-process extra instance
+      - EXTRA_INSTANCE_PORT=0
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-password}
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,6 +101,8 @@ services:
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
       - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
+      # Docker replicas already give separate instances; no in-process extra instance
+      - EXTRA_INSTANCE_PORT=0
     depends_on:
       postgres:
         condition: service_healthy

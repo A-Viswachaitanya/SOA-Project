@@ -17,7 +17,9 @@ public class CorsConfig {
         CorsConfiguration corsConfig = new CorsConfiguration();
 
         // Allowed origins (adjust for production)
-        corsConfig.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:4200", "http://localhost:8080"));
+        // Any local port: the services' Swagger UIs (including extra instances on other ports)
+        // send "Try it out" requests through the gateway
+        corsConfig.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
 
         // Allowed HTTP methods
         corsConfig.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));

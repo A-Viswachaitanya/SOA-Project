@@ -11,6 +11,10 @@ spring:
       discovery:
         locator:
           enabled: false
+      # CORS is handled here at the gateway. Origin is not forwarded, so the services'
+      # own CORS filters don't reject browser requests the gateway has already allowed.
+      default-filters:
+        - RemoveRequestHeader=Origin
       routes:
         - id: user-service
           uri: lb://user-service

@@ -209,15 +209,13 @@ mvn spring-boot:run
 # Terminal 5 - Start Payment Service
 cd payment-service
 mvn spring-boot:run
-
-# Terminal 6 - Start a SECOND User Service instance (for the load-balancing demo)
-cd user-service
-mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8092
 ```
+
+User Service and Payment Service each start a second instance automatically (ports 8092 and 8093) for the load-balancing demo. Set the environment variable `EXTRA_INSTANCE_PORT=0` to run a single instance.
 
 ### Step 3: Verify all services are registered
 
-Open the Eureka dashboard at http://localhost:8761 and confirm that all four services (API-GATEWAY, USER-SERVICE, SUBSCRIPTION-SERVICE, PAYMENT-SERVICE) are listed with status UP. USER-SERVICE should show two instances (ports 8082 and 8092).
+Open the Eureka dashboard at http://localhost:8761 and confirm that all four services (API-GATEWAY, USER-SERVICE, SUBSCRIPTION-SERVICE, PAYMENT-SERVICE) are listed with status UP. USER-SERVICE should show two instances (ports 8082 and 8092), and PAYMENT-SERVICE two (ports 8083 and 8093).
 
 ---
 
@@ -254,7 +252,7 @@ Content-Type: application/json
 
 Copy the `token` from the response. Send it as `Authorization: Bearer <token>` on every other request.
 
-To log in as admin, use the seeded account (`admin` / `Admin@12345` by default; see [Security](#security)).
+To log in as admin, use the seeded account (`admin` / `password` by default; see [Security](#security)).
 
 ### 3. Create a Plan (admin token)
 
@@ -367,7 +365,7 @@ RecurringFlex/
 
 - **`USER`**: can view plans and manage only their **own** profile, subscriptions and payments. Requests for another user's data get `HTTP 403`.
 - **`ADMIN`**: can also manage plans, list all users, subscriptions and payments, change roles, refund and delete payments, and delete subscriptions.
-- Self-registration always creates a `USER`. The first `ADMIN` is seeded at startup from `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults `admin` / `admin@recurringflex.com` / `Admin@12345`). Admins can promote other users with `PUT /api/users/{id}` and `{"role":"ADMIN"}`.
+- Self-registration always creates a `USER`. The first `ADMIN` is seeded at startup from `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults `admin` / `admin@recurringflex.com` / `password`). Admins can promote other users with `PUT /api/users/{id}` and `{"role":"ADMIN"}`.
 - Checks run in two places: coarse path rules at the gateway, and per-resource ownership checks in each service.
 
 ### Gateway-only access
@@ -398,7 +396,7 @@ done
 # ...
 ```
 
-- Locally: start a second instance with `--server.port=8092` (see Build and Run).
+- Locally: starting `user-service` or `payment-service` also starts a second instance on port 8092 / 8093 (`app.extra-instance.port`, set `EXTRA_INSTANCE_PORT=0` to disable). Both instances register in Eureka separately.
 - Docker: `user-service` and `payment-service` run 2 replicas each (`deploy.replicas`). Scale further with `docker compose up -d --scale user-service=3`. `subscription-service` stays at 1 replica because its scheduler must not run twice.
 
 ---
@@ -513,4 +511,4 @@ Service ports and database connections are defined in each service's `applicatio
 | API Gateway          | 8080 | None             |
 | User Service         | 8082 (+8092 second instance) | user_db |
 | Subscription Service | 8081 | subscription_db  |
-| Payment Service      | 8083 | payment_db       |
+| Payment Service      | 8083 (+8093 second instance) | payment_db |

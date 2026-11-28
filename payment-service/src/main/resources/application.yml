@@ -27,3 +27,8 @@ eureka:
       defaultZone: http://localhost:8761/eureka/
   instance:
     prefer-ip-address: true
+
+# Second local instance for the load-balancing demo (0 = off)
+app:
+  extra-instance:
+    port: ${EXTRA_INSTANCE_PORT:8093}
