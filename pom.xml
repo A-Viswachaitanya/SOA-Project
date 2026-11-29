@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Aggregator only: builds every service with one command. Each service keeps its own
+        standalone pom. Module order matters: user-service and payment-service (contract
+        producers) build before subscription-service, whose consumer contract tests use the
+        stubs they generate.
+
+            mvn test               # unit, integration and contract tests for everything
+            mvn clean install      # same, plus packaging and installing the jars
+    -->
+    <groupId>com.recurringflex</groupId>
+    <artifactId>recurringflex</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>RecurringFlex</name>
+
+    <modules>
+        <module>eureka-server</module>
+        <module>user-service</module>
+        <module>payment-service</module>
+        <module>subscription-service</module>
+        <module>api-gateway</module>
+    </modules>
+</project>

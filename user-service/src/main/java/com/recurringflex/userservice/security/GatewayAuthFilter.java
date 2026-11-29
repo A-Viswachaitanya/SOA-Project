@@ -26,6 +26,9 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
     private final byte[] internalSecret;
 
     public GatewayAuthFilter(String internalSecret) {
+        if (internalSecret == null || internalSecret.isBlank()) {
+            throw new IllegalStateException("internal.secret (INTERNAL_SECRET) must be set");
+        }
         this.internalSecret = internalSecret.getBytes(StandardCharsets.UTF_8);
     }
 

@@ -1,0 +1,40 @@
+# Consumer: subscription-service (PaymentClient.processPayment) charges the plan price when a
+# subscription is created or renewed. It treats status "SUCCESS" as paid; anything else as declined.
+description: A payment for a subscription is processed and returned with status SUCCESS
+name: processPayment_success
+request:
+  method: POST
+  url: /api/payments/process
+  headers:
+    Content-Type: application/json
+    X-Internal-Secret: test-internal-secret
+    X-User-Role: SYSTEM
+  body:
+    subscriptionId: 10
+    userId: 1
+    amount: 9.99
+  matchers:
+    headers:
+      # The consumer sends whatever secret it is configured with
+      - key: X-Internal-Secret
+        regex: ".+"
+response:
+  status: 201
+  headers:
+    Content-Type: application/json
+  body:
+    id: 100
+    subscriptionId: 10
+    userId: 1
+    amount: 9.99
+    status: SUCCESS
+    transactionRef: TXN-1A2B3C4D
+    paymentDate: "2026-01-15T10:30:00"
+  matchers:
+    body:
+      - path: $.transactionRef
+        type: by_regex
+        value: 'TXN-[A-Z0-9]{8}'
+      - path: $.paymentDate
+        type: by_regex
+        value: '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?'

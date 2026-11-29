@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: payment-service
+  # Local development: secrets come from the project-root .env file (see .env.example).
+  # In Docker they are passed as environment variables instead.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
   datasource:
     url: jdbc:postgresql://localhost:5432/payment_db
     username: postgres
@@ -17,9 +21,9 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
-# Shared with the API Gateway; requests without it are rejected
+# Shared with the API Gateway; requests without it are rejected. No default: required.
 internal:
-  secret: ${INTERNAL_SECRET:RecurringFlexInternalGatewaySecretChangeMe}
+  secret: ${INTERNAL_SECRET}
 
 eureka:
   client:

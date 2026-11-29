@@ -1,0 +1,16 @@
+jwt:
+  secret: test-jwt-secret-0123456789-abcdefghijklmnop
+
+internal:
+  secret: test-internal-secret
+
+security:
+  rate-limit:
+    auth:
+      max-requests: 3
+      window-seconds: 60
+
+# No Eureka in tests: instances come from spring.cloud.discovery.client.simple (set by the test)
+eureka:
+  client:
+    enabled: false

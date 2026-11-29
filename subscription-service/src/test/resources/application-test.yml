@@ -1,0 +1,22 @@
+# Integration and contract tests: in-memory H2 instead of PostgreSQL, no Eureka.
+spring:
+  datasource:
+    # Unique name per Spring context, so cached test contexts never share tables
+    url: jdbc:h2:mem:subscription_db_${random.uuid};MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+internal:
+  secret: test-internal-secret
+
+eureka:
+  client:
+    enabled: false

@@ -6,6 +6,7 @@ import com.recurringflex.userservice.exception.InvalidCredentialsException;
 import com.recurringflex.userservice.exception.ResourceNotFoundException;
 import com.recurringflex.userservice.repository.UserRepository;
 import com.recurringflex.userservice.security.JwtUtil;
+import com.recurringflex.userservice.security.RefreshTokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,9 @@ public class UserService {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private RefreshTokenService refreshTokenService;
 
     public UserResponse register(RegisterRequest request) {
         // Check if username already exists
@@ -58,13 +62,31 @@ public class UserService {
             throw new InvalidCredentialsException(INVALID_CREDENTIALS);
         }
 
-        String token = jwtUtil.generateToken(
+        return issueTokens(user, "Login successful");
+    }
+
+    // Exchanges a refresh token for a new access token + refresh token (the old one is used up)
+    public AuthResponse refresh(String refreshToken) {
+        Long userId = refreshTokenService.consume(refreshToken);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new InvalidCredentialsException(RefreshTokenService.INVALID_REFRESH_TOKEN));
+        return issueTokens(user, "Token refreshed");
+    }
+
+    // Ends every session of the user. The gateway also rejects the access token used for this call.
+    public void logout(Long userId) {
+        refreshTokenService.revokeAll(userId);
+    }
+
+    private AuthResponse issueTokens(User user, String message) {
+        String accessToken = jwtUtil.generateToken(
                 user.getId().toString(),
                 user.getUsername(),
                 user.getRole()
         );
-
-        return new AuthResponse(token, user.getUsername(), user.getRole(), "Login successful");
+        String refreshToken = refreshTokenService.issue(user.getId());
+        return new AuthResponse(accessToken, refreshToken, jwtUtil.getExpirationSeconds(),
+                user.getUsername(), user.getRole(), message);
     }
 
     public List<UserResponse> getAllUsers() {
@@ -90,18 +112,27 @@ public class UserService {
             }
             user.setEmail(request.getEmail());
         }
+        boolean credentialsChanged = false;
         if (request.getPassword() != null) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
+            credentialsChanged = true;
         }
-        if (request.getRole() != null) {
+        if (request.getRole() != null && !request.getRole().equalsIgnoreCase(user.getRole())) {
             user.setRole(request.getRole().toUpperCase());
+            credentialsChanged = true;
         }
 
-        return mapToResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        // A new password or role must not keep old sessions alive: they have to log in again
+        if (credentialsChanged) {
+            refreshTokenService.revokeAll(saved.getId());
+        }
+        return mapToResponse(saved);
     }
 
     public void deleteUser(Long id) {
         User user = findUser(id);
+        refreshTokenService.revokeAll(user.getId());
         userRepository.delete(user);
     }
 

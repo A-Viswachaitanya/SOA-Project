@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: api-gateway
+  # Local development: secrets come from the project-root .env file (see .env.example).
+  # In Docker they are passed as environment variables instead.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
   cloud:
     gateway:
       # Only the explicit routes below are exposed. The discovery locator is disabled because its
@@ -56,14 +60,21 @@ spring:
                 name: paymentServiceCircuitBreaker
                 fallbackUri: forward:/fallback/payment
 
-# Override secrets with environment variables outside local development
+# No defaults: startup fails if a secret is missing, instead of silently using a known value
 jwt:
-  secret: ${JWT_SECRET:RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
+  secret: ${JWT_SECRET}
   issuer: recurringflex-user-service
 
 # Sent to downstream services on every forwarded request
 internal:
-  secret: ${INTERNAL_SECRET:RecurringFlexInternalGatewaySecretChangeMe}
+  secret: ${INTERNAL_SECRET}
+
+# Brute-force protection for login / register / refresh (per client IP)
+security:
+  rate-limit:
+    auth:
+      max-requests: ${AUTH_RATE_LIMIT_MAX:10}
+      window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
 
 eureka:
   client:

@@ -1,0 +1,30 @@
+# Consumer: subscription-service (UserClient.getUserById) - checks the user exists before subscribing them.
+# Service-to-service calls carry the internal secret and the SYSTEM role (see FeignConfig).
+description: An existing user is returned with their public profile fields
+name: getUserById_found
+request:
+  method: GET
+  url: /api/users/1
+  headers:
+    X-Internal-Secret: test-internal-secret
+    X-User-Role: SYSTEM
+  matchers:
+    headers:
+      # The consumer sends whatever secret it is configured with
+      - key: X-Internal-Secret
+        regex: ".+"
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    id: 1
+    username: alice
+    email: alice@example.com
+    role: USER
+    createdAt: "2026-01-15T10:30:00"
+  matchers:
+    body:
+      - path: $.createdAt
+        type: by_regex
+        value: '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?'

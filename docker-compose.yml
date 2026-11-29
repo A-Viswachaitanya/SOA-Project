@@ -1,5 +1,6 @@
 version: '3.8'
 
+# Secrets come from .env next to this file (copy .env.example). Compose refuses to start without them.
 services:
   postgres:
     image: postgres:16-alpine
@@ -49,11 +50,11 @@ services:
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
-      - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?Set INTERNAL_SECRET in .env (see .env.example)}
       # Docker replicas already give separate instances; no in-process extra instance
       - EXTRA_INSTANCE_PORT=0
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-password}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env (see .env.example)}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,8 +76,8 @@ services:
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
-      - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?Set INTERNAL_SECRET in .env (see .env.example)}
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,8 +100,8 @@ services:
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
-      - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?Set INTERNAL_SECRET in .env (see .env.example)}
       # Docker replicas already give separate instances; no in-process extra instance
       - EXTRA_INSTANCE_PORT=0
     depends_on:
@@ -118,8 +119,8 @@ services:
       - "8080:8080"
     environment:
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - JWT_SECRET=${JWT_SECRET:-RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
-      - INTERNAL_SECRET=${INTERNAL_SECRET:-RecurringFlexInternalGatewaySecretChangeMe}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      - INTERNAL_SECRET=${INTERNAL_SECRET:?Set INTERNAL_SECRET in .env (see .env.example)}
     depends_on:
       - eureka-server
       - user-service

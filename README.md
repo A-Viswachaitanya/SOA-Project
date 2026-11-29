@@ -80,7 +80,9 @@ This project demonstrates core Service-Oriented Architecture (SOA) principles in
 | Method | Endpoint                    | Description                                | Access         |
 |--------|-----------------------------|--------------------------------------------|----------------|
 | POST   | /api/users/register         | Register a new user (always `USER`)        | Public         |
-| POST   | /api/users/login            | Authenticate and get JWT                   | Public         |
+| POST   | /api/users/login            | Authenticate; returns access + refresh token | Public       |
+| POST   | /api/users/refresh          | Exchange a refresh token for new tokens    | Public         |
+| POST   | /api/users/logout           | Revoke the caller's sessions and token     | Authenticated  |
 | GET    | /api/users                  | List all users                             | ADMIN          |
 | GET    | /api/users/{id}             | Get user by ID                             | Owner or ADMIN |
 | GET    | /api/users/username/{name}  | Get user by username                       | Owner or ADMIN |
@@ -177,13 +179,24 @@ Tables are automatically created on application startup via Hibernate's `ddl-aut
 
 ## Build and Run
 
-### Step 1: Build all services
+### Step 0: Configure secrets
+
+Secrets have no built-in defaults; a service refuses to start if one is missing. Copy the template and fill in random values:
 
 ```bash
-for s in eureka-server api-gateway user-service subscription-service payment-service; do
-  (cd $s && mvn clean install)
-done
+cp .env.example .env
+# edit .env: JWT_SECRET (32+ bytes), INTERNAL_SECRET, ADMIN_PASSWORD (8+ characters)
 ```
+
+`.env` is git-ignored. Each service loads it automatically when run from its own folder or the project root, and Docker Compose reads it too.
+
+### Step 1: Build all services (runs all tests)
+
+```bash
+mvn clean install
+```
+
+The root `pom.xml` builds every service in dependency order and runs the unit, integration and contract tests. See [Automated Testing](#automated-testing--system-validation).
 
 ### Step 2: Start services in order
 
@@ -250,9 +263,40 @@ Content-Type: application/json
 }
 ```
 
-Copy the `token` from the response. Send it as `Authorization: Bearer <token>` on every other request.
+The response contains:
 
-To log in as admin, use the seeded account (`admin` / `password` by default; see [Security](#security)).
+```json
+{
+  "token": "<access token (JWT), valid 15 minutes>",
+  "refreshToken": "<opaque refresh token, valid 7 days, single use>",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "username": "john",
+  "role": "USER"
+}
+```
+
+Send the `token` as `Authorization: Bearer <token>` on every other request.
+
+To log in as admin, use the seeded account: username `admin`, password `ADMIN_PASSWORD` from `.env`.
+
+### 2b. Refresh and logout
+
+```
+POST http://localhost:8080/api/users/refresh
+Content-Type: application/json
+
+{ "refreshToken": "<refreshToken from login>" }
+```
+
+This returns a new access token and a new refresh token. The old refresh token stops working.
+
+```
+POST http://localhost:8080/api/users/logout
+Authorization: Bearer <token>
+```
+
+Logout revokes all of the user's refresh tokens, and the gateway rejects that access token from then on.
 
 ### 3. Create a Plan (admin token)
 
@@ -347,6 +391,8 @@ RecurringFlex/
 |   |-- SRS.md                  # Software Requirements Specification (Rubric 1)
 |   |-- linkedin-article.md     # DTI & SOA Architecture Article (Rubric 5)
 |
+|-- pom.xml                     # Root aggregator: builds and tests all services
+|-- .env.example                # Template for the required secrets (copy to .env)
 |-- docker-compose.yml          # Containerized deployment specification
 |-- init-databases.sql          # Database initialization script
 ```
@@ -357,16 +403,30 @@ RecurringFlex/
 
 ### JWT authentication
 
-- User Service issues HS256-signed tokens on login. Each token carries `sub` (user id), `username`, `role`, `iss` and a 1-hour expiry. Passwords are hashed with BCrypt.
-- The API Gateway's `JwtAuthenticationFilter` checks the signature, expiry and issuer on every non-public request. Missing, tampered or expired tokens get `HTTP 401`.
+- User Service issues HS256-signed access tokens on login. Each token carries `sub` (user id), `username`, `role`, `iss`, a unique `jti` and a **15-minute** expiry. Passwords are hashed with BCrypt.
+- The API Gateway's `JwtAuthenticationFilter` checks the signature, expiry and issuer on every non-public request. It also rejects tokens with no expiry and unsigned (`alg: none`) tokens. Missing, tampered, expired or revoked tokens get `HTTP 401`.
+- Both services refuse to start with a signing key shorter than 256 bits.
 - Login returns the same `Invalid username or password` error for an unknown user and a wrong password, so usernames cannot be enumerated.
+
+### Refresh tokens and logout
+
+- Login also returns an opaque **refresh token**: 256 random bits, valid 7 days. The database stores only its SHA-256 hash.
+- `POST /api/users/refresh` is single use. It revokes the presented token and issues a new pair (rotation).
+- **Reuse detection:** presenting a refresh token that was already used means it was copied, so all of that user's sessions are revoked.
+- `POST /api/users/logout` revokes the user's refresh tokens. The gateway adds that access token's `jti` to a denylist until it expires.
+- Changing a password or role, or deleting the account, also revokes all of the user's refresh tokens.
+- Expired refresh tokens are deleted hourly.
+
+### Brute-force protection
+
+The gateway limits `POST` requests to `/api/users/login`, `/register` and `/refresh` to **10 per minute per client IP** (`AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_SECONDS`). Further attempts get `HTTP 429` with a `Retry-After` header. The client IP is the connection's address; `X-Forwarded-For` is ignored because clients can forge it.
 
 ### Role-based access control and ownership
 
 - **`USER`**: can view plans and manage only their **own** profile, subscriptions and payments. Requests for another user's data get `HTTP 403`.
 - **`ADMIN`**: can also manage plans, list all users, subscriptions and payments, change roles, refund and delete payments, and delete subscriptions.
-- Self-registration always creates a `USER`. The first `ADMIN` is seeded at startup from `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` (defaults `admin` / `admin@recurringflex.com` / `password`). Admins can promote other users with `PUT /api/users/{id}` and `{"role":"ADMIN"}`.
-- Checks run in two places: coarse path rules at the gateway, and per-resource ownership checks in each service.
+- Self-registration always creates a `USER`. The first `ADMIN` is seeded at startup from `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD`. The password is set in `.env` (`password` for this project), must be at least 8 characters, and has no default in the code. Admins can promote other users with `PUT /api/users/{id}` and `{"role":"ADMIN"}`.
+- Checks run in two places: coarse path rules at the gateway, and per-resource ownership checks in each service. Gateway path rules match whole path segments: `/api/plans` covers `/api/plans/1` but not `/api/plansX`.
 
 ### Gateway-only access
 
@@ -377,7 +437,7 @@ RecurringFlex/
 
 ### Secrets
 
-`JWT_SECRET`, `INTERNAL_SECRET` and `ADMIN_PASSWORD` are read from environment variables. The values in `application.yml` are development defaults only. Set real values outside local development.
+`JWT_SECRET`, `INTERNAL_SECRET` and `ADMIN_PASSWORD` have **no defaults** in the code, `application.yml` or `docker-compose.yml`. They come from environment variables or the git-ignored `.env` file (template: `.env.example`). A missing value stops startup instead of falling back to a known secret.
 
 ---
 
@@ -412,20 +472,33 @@ The API Gateway integrates **Spring Cloud Circuit Breaker (Resilience4j)** to pr
 
 ## Automated Testing & System Validation
 
-### Unit and Integration Tests
-
-Run unit test suites across all services:
+Run every test in every service from the project root (no database, Eureka or `.env` needed):
 
 ```bash
-# Run tests for subscription service (lifecycle, plans, scheduler)
-cd subscription-service && mvn test
-
-# Run tests for user service (auth, registration, JWT)
-cd ../user-service && mvn test
-
-# Run tests for payment service (transactions, history)
-cd ../payment-service && mvn test
+mvn clean install
 ```
+
+152 tests, at three levels:
+
+| Level | Where | What it covers |
+|-------|-------|----------------|
+| **Unit** | `*/src/test/.../service`, `security`, `filter`, `config` | Business logic with mocked repositories and clients (Mockito); JWT creation and validation; refresh-token rotation and reuse detection; gateway JWT filter (tampered, expired, wrong issuer, unsigned, revoked tokens, role checks); rate limiter; admin seeder |
+| **Integration** | `*/src/test/.../integration`, `api-gateway/.../GatewayIntegrationTest` | Full Spring context over HTTP (MockMvc) with an in-memory H2 database: CRUD, validation, ownership and admin rules, gateway-only access, register, login, refresh and logout. The gateway test runs the real gateway against two stub instances and shows JWT checks, header forwarding, logout revocation, rate limiting and round-robin **load balancing** |
+| **Contract** | `user-service` and `payment-service`: `src/test/resources/contracts`; `subscription-service/.../contract/ProviderContractTest` | Consumer-driven contracts with **Spring Cloud Contract**. Each producer (user-service, payment-service) generates tests that check its API against the contracts and publishes WireMock stubs. The consumer (subscription-service) runs its real Feign clients against those stubs. An API change that would break the consumer fails the build |
+
+Test configuration lives in each service's `src/test/resources/application-test.yml`.
+
+Run one level at a time (from the project root; quotes keep PowerShell from splitting the arguments):
+
+```bash
+mvn test "-Dtest=!*IntegrationTest,!SubscriptionserviceTest,!ProviderContractTest" "-Dsurefire.failIfNoSpecifiedTests=false"   # unit (98)
+mvn test "-Dtest=*IntegrationTest" "-Dsurefire.failIfNoSpecifiedTests=false"                                                    # integration (47)
+mvn test "-Dtest=SubscriptionserviceTest,ProviderContractTest" "-Dsurefire.failIfNoSpecifiedTests=false"                        # contract (7)
+```
+
+`surefire.failIfNoSpecifiedTests=false` stops the build failing for modules that have no test matching the filter (for example eureka-server).
+
+To test one service on its own, run `mvn test` in its folder. subscription-service reads the producers' stubs from `user-service/target/stubs` and `payment-service/target/stubs`, so build from the root once first.
 
 ---
 
@@ -435,11 +508,9 @@ To deploy the entire platform (PostgreSQL, Eureka, Gateway, and all 3 microservi
 
 ```bash
 # 1. Package all services into JARs
-for s in eureka-server api-gateway user-service subscription-service payment-service; do
-  (cd $s && mvn clean package -DskipTests)
-done
+mvn clean package -DskipTests
 
-# 2. Start the cluster (optionally export JWT_SECRET, INTERNAL_SECRET, ADMIN_PASSWORD first)
+# 2. Start the cluster (requires JWT_SECRET, INTERNAL_SECRET, ADMIN_PASSWORD in .env)
 docker-compose up -d --build
 
 # 3. Check container status
@@ -469,7 +540,7 @@ All services are configured to accept cross-origin requests from `http://localho
 
 - Tokens are issued by the User Service upon successful login.
 - The API Gateway validates JWT tokens for all secured endpoints via the `JwtAuthenticationFilter`.
-- Public endpoints (`/api/users/register`, `/api/users/login`) bypass authentication.
+- Public endpoints (`/api/users/register`, `/api/users/login`, `/api/users/refresh`) bypass authentication.
 - User identity (`X-User-Id`, `X-User-Name`, `X-User-Role`) is injected into downstream request headers. Services enforce ownership with it; see [Security](#security).
 
 ### Error Handling
@@ -479,10 +550,11 @@ Each service has a `GlobalExceptionHandler` that maps errors to consistent JSON 
 | Status | Cause                            |
 |--------|----------------------------------|
 | 400    | Validation or business rule      |
-| 401    | Bad credentials                  |
+| 401    | Bad credentials / invalid token  |
 | 402    | Payment failed                   |
 | 403    | Access denied                    |
 | 404    | Resource not found               |
+| 429    | Too many login attempts          |
 | 503    | A dependent service is down      |
 
 Request bodies are validated with Bean Validation (`@Valid`).

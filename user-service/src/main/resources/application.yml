@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: user-service
+  # Local development: secrets come from the project-root .env file (see .env.example).
+  # In Docker they are passed as environment variables instead.
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
   datasource:
     url: jdbc:postgresql://localhost:5432/user_db
     username: postgres
@@ -17,21 +21,24 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
-# Override secrets with environment variables outside local development
+# Secrets have no defaults: startup fails if one is missing, instead of silently using a known value
 jwt:
-  secret: ${JWT_SECRET:RecurringFlexSecretKeyForJWTAuthenticationMustBe256Bits}
-  expiration: ${JWT_EXPIRATION_MS:3600000}
+  secret: ${JWT_SECRET}
+  # Access token lifetime (15 minutes); clients renew it with the refresh token
+  expiration: ${JWT_EXPIRATION_MS:900000}
+  refresh-expiration-days: ${REFRESH_TOKEN_EXPIRATION_DAYS:7}
   issuer: recurringflex-user-service
 
 # Shared with the API Gateway; requests without it are rejected
 internal:
-  secret: ${INTERNAL_SECRET:RecurringFlexInternalGatewaySecretChangeMe}
+  secret: ${INTERNAL_SECRET}
 
 # Initial admin account (self-registration only creates USER accounts)
 admin:
   username: ${ADMIN_USERNAME:admin}
   email: ${ADMIN_EMAIL:admin@recurringflex.com}
-  password: ${ADMIN_PASSWORD:password}
+  # Required (set in .env), at least 8 characters
+  password: ${ADMIN_PASSWORD}
 
 eureka:
   client:

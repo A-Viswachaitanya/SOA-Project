@@ -1,6 +1,7 @@
 package com.recurringflex.userservice.controller;
 
 import com.recurringflex.userservice.dto.*;
+import com.recurringflex.userservice.exception.ForbiddenException;
 import com.recurringflex.userservice.security.CurrentUser;
 import com.recurringflex.userservice.service.UserService;
 import jakarta.validation.Valid;
@@ -28,6 +29,23 @@ public class UserController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
         return ResponseEntity.ok(userService.login(request));
+    }
+
+    // Public: the access token may already have expired
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshRequest request) {
+        return ResponseEntity.ok(userService.refresh(request.getRefreshToken()));
+    }
+
+    // Revokes all of the caller's refresh tokens; the gateway revokes the access token used here
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout() {
+        Long userId = CurrentUser.id();
+        if (userId == null) {
+            throw new ForbiddenException("Logout requires a user token");
+        }
+        userService.logout(userId);
+        return ResponseEntity.ok(Map.of("message", "Logged out"));
     }
 
     @GetMapping

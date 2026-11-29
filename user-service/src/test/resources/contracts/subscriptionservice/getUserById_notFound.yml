@@ -1,0 +1,24 @@
+# Consumer: subscription-service treats a 404 here as "user does not exist" (FeignException.NotFound).
+description: An unknown user id returns 404 with an error message
+name: getUserById_notFound
+request:
+  method: GET
+  url: /api/users/999
+  headers:
+    X-Internal-Secret: test-internal-secret
+    X-User-Role: SYSTEM
+  matchers:
+    headers:
+      - key: X-Internal-Secret
+        regex: ".+"
+response:
+  status: 404
+  headers:
+    Content-Type: application/json
+  body:
+    error: "User not found with id: 999"
+  matchers:
+    body:
+      - path: $.error
+        type: by_regex
+        value: ".+"

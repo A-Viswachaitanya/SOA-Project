@@ -1,0 +1,30 @@
+# Consumer: subscription-service relies on payments being creatable only by SYSTEM/ADMIN callers,
+# so a USER can never record a fake payment for themselves.
+description: A caller without the SYSTEM or ADMIN role cannot create payments
+name: processPayment_withoutSystemRole
+request:
+  method: POST
+  url: /api/payments/process
+  headers:
+    Content-Type: application/json
+    X-Internal-Secret: test-internal-secret
+    X-User-Role: USER
+  body:
+    subscriptionId: 10
+    userId: 1
+    amount: 9.99
+  matchers:
+    headers:
+      - key: X-Internal-Secret
+        regex: ".+"
+response:
+  status: 403
+  headers:
+    Content-Type: application/json
+  body:
+    error: "Access denied. Admin privileges required."
+  matchers:
+    body:
+      - path: $.error
+        type: by_regex
+        value: ".+"

@@ -2,14 +2,18 @@ package com.recurringflex.userservice;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.Arrays;
 import java.util.stream.Stream;
 
-@SpringBootApplication
+// No in-memory user store: identity comes from JWTs checked at the gateway (avoids a generated default password)
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @EnableDiscoveryClient
+@EnableScheduling
 public class UserServiceApplication {
 
     public static void main(String[] args) {

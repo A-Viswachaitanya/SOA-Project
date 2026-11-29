@@ -77,6 +77,14 @@
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- Contract testing (consumer side): runs the Feign clients against the WireMock stubs that
+             user-service and payment-service generate from their contracts (see <testResources> below) -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-contract-stub-runner</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -92,6 +100,20 @@
     </dependencyManagement>
 
     <build>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <!-- Producer stubs for the consumer contract tests. user-service and payment-service write
+                 them to target/stubs during their own test-resources step, and the root build runs those
+                 two modules first, so this works for "mvn test" as well as "mvn verify"/"install". -->
+            <testResource>
+                <directory>${project.basedir}/../user-service/target/stubs</directory>
+            </testResource>
+            <testResource>
+                <directory>${project.basedir}/../payment-service/target/stubs</directory>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
